@@ -1,7 +1,8 @@
 import javax.swing.*;
 import java.awt.*;
-import java.awt.event.ActionEvent;
-import java.awt.event.ActionListener;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Random;
 
 public class Test {
@@ -14,22 +15,25 @@ public class Test {
     private int currentQuestion = 0;
     private int correctAnswers = 0;
     private int incorrectAnswers = 0;
+    private int skippedAnswers = 0;
     private int score = 0;
     private Timer questionTimer;
-    private int timeLeft = 15;
+    private static final int SECONDS_PER_QUESTION = 15;
+    private int timeLeft = SECONDS_PER_QUESTION;
+    private final Random random = new Random();
 
     // List of questions (words, translations, and emojis)
     private String[][] questions = {
-            {"Drill", "burg'ulash", "🛠️"},
-            {"Preview", "ko'rib chiqish", "👀"},
-            {"Stand", "turish", "🚶"},
-            {"Impaired view", "ko'rish buzilgan", "👓"},
-            {"Long jump", "uzunlikka sakrash", "🏃‍♂️"},
-            {"Hurdle", "to'siq", "🏃‍♂️💨"},
-            {"Helmet", "dubulg'a", "⛑️"},
+            {"Drill", "burğulaş", "🛠️"},
+            {"Preview", "körib çiqiş", "👀"},
+            {"Stand", "turiş", "🚶"},
+            {"Impaired view", "köriş buzilgan", "👓"},
+            {"Long jump", "uzunlikka sakraş", "🏃‍♂️"},
+            {"Hurdle", "tösiq", "🏃‍♂️💨"},
+            {"Helmet", "dubulğa", "⛑️"},
             {"Skates", "konkilar", "⛸️"},
-            {"Glove", "qo'lqop", "🧤"},
-            {"Shoulder pad", "yelka yostig'i", "🏈"}
+            {"Glove", "qölqop", "🧤"},
+            {"Shoulder pad", "yelka yostiği", "🏈"}
     };
 
     public Test() {
@@ -72,7 +76,6 @@ public class Test {
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         frame.setVisible(true);
 
-        startTimer();
         loadQuestion();
     }
 
@@ -86,41 +89,35 @@ public class Test {
         statusLabel.setText("Question: " + (currentQuestion + 1) + "/" + questions.length + "  |  Score: " + score);
         questionLabel.setText(questions[currentQuestion][0]);
         emojiLabel.setText(questions[currentQuestion][2]);
-        timerLabel.setText("Time: " + timeLeft + " sec");
-
-        String[] variants = generateVariants(currentQuestion);
+        String[] choices = generateChoices(currentQuestion);
         for (int i = 0; i < 3; i++) {
-            options[i].setText(variants[i]);
+            options[i].setText(choices[i]);
             options[i].setSelected(false);
         }
 
-        timeLeft = 15;
+        // Reset the countdown before showing it, so a new question never starts at "0 sec"
+        timeLeft = SECONDS_PER_QUESTION;
+        timerLabel.setText("Time: " + timeLeft + " sec");
         startTimer();
     }
 
-    // Generate random answer choices
-    private String[] generateVariants(int questionIndex) {
-        String[] variants = new String[3];
-        Random random = new Random();
-
-        variants[0] = questions[questionIndex][1]; // Correct answer
-        for (int i = 1; i < 3; i++) {
-            int randomIndex;
-            do {
-                randomIndex = random.nextInt(questions.length);
-            } while (randomIndex == questionIndex);
-            variants[i] = questions[randomIndex][1];
+    // Generate the correct answer plus two different wrong answers, in random order
+    private String[] generateChoices(int questionIndex) {
+        List<Integer> wrongIndexes = new ArrayList<>();
+        for (int i = 0; i < questions.length; i++) {
+            if (i != questionIndex) {
+                wrongIndexes.add(i);
+            }
         }
+        Collections.shuffle(wrongIndexes, random);
 
-        // Shuffle the answer choices
-        for (int i = 0; i < 3; i++) {
-            int swapIndex = random.nextInt(3);
-            String temp = variants[i];
-            variants[i] = variants[swapIndex];
-            variants[swapIndex] = temp;
-        }
+        List<String> choices = new ArrayList<>();
+        choices.add(questions[questionIndex][1]); // Correct answer
+        choices.add(questions[wrongIndexes.get(0)][1]);
+        choices.add(questions[wrongIndexes.get(1)][1]);
+        Collections.shuffle(choices, random);
 
-        return variants;
+        return choices.toArray(new String[0]);
     }
 
     // Start the timer for each question
@@ -149,6 +146,10 @@ public class Test {
 
     // Check the selected answer
     private void checkAnswer() {
+        if (group.getSelection() == null) {
+            skippedAnswers++;
+            return;
+        }
         for (JRadioButton option : options) {
             if (option.isSelected()) {
                 if (option.getText().equals(questions[currentQuestion][1])) {
@@ -165,11 +166,12 @@ public class Test {
     // Show the final result
     private void showResult() {
         questionTimer.stop();
-        JOptionPane.showMessageDialog(frame, "Test Completed!\nCorrect Answers: " + correctAnswers + "\nIncorrect Answers: " + incorrectAnswers + "\nTotal Score: " + score);
+        JOptionPane.showMessageDialog(frame, "Test Completed!\nCorrect Answers: " + correctAnswers + "\nIncorrect Answers: " + incorrectAnswers + "\nSkipped: " + skippedAnswers + "\nTotal Score: " + score);
         System.exit(0);
     }
 
     public static void main(String[] args) {
-        new Test();
+        // Swing components must be created on the Event Dispatch Thread
+        SwingUtilities.invokeLater(Test::new);
     }
 }
